@@ -1,7 +1,5 @@
----
-name: setup-local-cyber-ai-windows
-description: Automated setup and verification runbook for a local, zero-idle-VRAM multi-model cybersecurity AI workbench (llama.cpp CUDA + llama-swap + Open WebUI Docker) on a Windows 11/10 laptop with 6 GB VRAM and 16 GB RAM.
----
+## name: setup-local-cyber-ai-windows
+description: Automated setup and verification runbook for a local, zero-idle-VRAM multi-model cybersecurity AI workbench (llama.cpp CUDA + llama-swap + Open WebUI Docker) on a Windows 11 laptop with 6 GB VRAM and 16 GB RAM.
 
 # Agent Setup Runbook: Local Cybersecurity AI (Windows)
 
@@ -9,8 +7,12 @@ Follow this runbook sequentially when asked to set up, repair, or migrate the us
 
 ## Target Environment Constraints
 
-* **OS:** Windows (PowerShell + Command Prompt)
-* **Hardware:** Intel Core i7-13700HX (8 P-cores + 8 E-cores), NVIDIA RTX 4050 (**6 GB VRAM**), **16 GB system RAM**, 1 TB SSD
+* **Laptop:** Acer Predator PHN16-71 (BIOS V1.20 UEFI)
+* **OS:** Windows 11 Pro 64-bit (Build 26300 / 10.0.26100.10253) — PowerShell + Command Prompt
+* **CPU:** 13th Gen Intel Core i7-13700HX (24 logical CPUs: 8 P-cores + 8 E-cores, ~2.1 GHz base)
+* **GPU:** NVIDIA GeForce RTX 4050 Laptop GPU (`AD107`, **5920 MB dedicated VRAM** / 8054 MB shared, Driver `32.0.16.2147`, WDDM 3.2, HAGS enabled)
+* **Memory:** 16 GB RAM (`16384 MB`, `16108 MB` usable by OS)
+* **Storage:** 1 TB NVMe SSD (`Micron_3400_MTFDKBA1T0TFH`, `975.6 GB` total / `290.2 GB` free on `C:`)
 * **Root Directory:** `C:\AI`
 * **Key Security Rule:** Bind **all** services strictly to `127.0.0.1` (never `0.0.0.0`). Never commit `models/`, `.exe`/`.dll` binaries, or `.webui-key/` to Git.
 
@@ -38,6 +40,7 @@ C:\AI\
 ## Step-by-Step Execution Checklist
 
 ### Step 1: Verify Prerequisites
+
 1. Confirm NVIDIA driver & CUDA version: `nvidia-smi` (note CUDA version in top-right).
 2. Confirm Docker Desktop is installed and running with the WSL2 backend: `docker version`.
 3. Create folders if missing:
@@ -46,6 +49,7 @@ C:\AI\
    ```
 
 ### Step 2: Configure WSL2 RAM Cap
+
 If `%USERPROFILE%\.wslconfig` does not exist, create it and restart WSL:
 ```powershell
 @"
@@ -59,6 +63,7 @@ wsl --shutdown
 Restart Docker Desktop and wait until the engine reports healthy.
 
 ### Step 3: Populate Binaries & Models
+
 1. **llama.cpp CUDA 12:** Download the latest Windows x64 CUDA 12 build AND matching `cudart` runtime DLL zip from `https://github.com/ggml-org/llama.cpp/releases`. Extract **both** directly into `C:\AI\llama\` (no nested subfolder).
 2. **llama-swap:** Download `llama-swap_<version>_windows_amd64.zip` from `https://github.com/mostlygeek/llama-swap/releases`, verify SHA-256 if available, and extract `llama-swap.exe` into `C:\AI\llama-swap\`.
 3. **Models (into `C:\AI\models\`, skip `mmproj` files):**
@@ -68,6 +73,7 @@ Restart Docker Desktop and wait until the engine reports healthy.
 4. Run `Get-ChildItem C:\AI\models` and ensure filenames match `config.yaml` character-for-character.
 
 ### Step 4: Write `C:\AI\llama-swap\config.yaml`
+
 Use forward slashes inside double quotes and 2-space indentation:
 ```yaml
 healthCheckTimeout: 180
@@ -131,16 +137,19 @@ models:
       --cache-type-k q8_0
       --cache-type-v q8_0
 ```
+
 Validate with:
 ```cmd
 C:\AI\llama-swap\llama-swap.exe -validate --config C:\AI\llama-swap\config.yaml
 ```
+
 Launch (bound strictly to localhost):
 ```cmd
 C:\AI\llama-swap\llama-swap.exe --config C:\AI\llama-swap\config.yaml --listen 127.0.0.1:8080
 ```
 
 ### Step 5: Generate Persistent Open WebUI Secret Key & Run Container
+
 Only generate a new key if `C:\AI\.webui-key\key.txt` does not already exist:
 ```powershell
 $keyPath = "C:\AI\.webui-key\key.txt"
@@ -165,17 +174,22 @@ docker run -d `
 ```
 
 ### Step 6: End-to-End Verification Tests
+
 Run all four checks before reporting completion:
+
 1. **Host API:** `(Invoke-RestMethod "http://127.0.0.1:8080/v1/models").data.id` → must return `quick`, `attack`, `attack-think`, `defend`.
 2. **Container-to-Host Bridge:** `docker exec open-webui curl -s http://host.docker.internal:8080/v1/models` → must return the same 4 model IDs.
 3. **Web UI Reachable:** `http://127.0.0.1:3000` loads the login / Create Admin Account screen.
 4. **Idle VRAM Release:** Send one prompt to `quick`, unload via `http://127.0.0.1:8080/ui/` (or wait `ttl: 300`), and confirm with `nvidia-smi` that `llama-server.exe` is gone from GPU processes.
 
 ### Step 7: RAG Settings (Configure in Open WebUI Admin UI)
+
 Under **Admin Panel → Settings → Documents**:
+
 * **Embedding Model Engine:** `Default (SentenceTransformers)` (CPU inside container)
 * **Embedding Model:** `sentence-transformers/all-MiniLM-L6-v2`
 * **Markdown Header Text Splitter:** `On`
-* **Chunk Size:** `600`
+* **Chunk Size:** `500` (Overlap: `50`, Min Target: `250`)
 * **Hybrid Search:** `On`
-* **Top K:** `3` or `4`
+* **Top K:** `8` / **Top K Reranker:** `3`
+* **Function Calling (Model Defaults):** `Legacy` (enables `Preload files` for small 4B–9B models)

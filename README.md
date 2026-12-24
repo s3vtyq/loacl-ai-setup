@@ -10,8 +10,12 @@ A single-laptop, offline-capable AI workbench for cybersecurity study (both auth
 
 ## 1. Hardware & Directory Layout
 
-* **Laptop:** Intel Core i7-13700HX (8 P-cores + 8 E-cores), NVIDIA RTX 4050 (**6 GB VRAM**), **16 GB RAM**, 1 TB SSD
-* **OS:** Windows 10/11 (PowerShell + Command Prompt + Docker Desktop with WSL2)
+* **Laptop:** Acer Predator PHN16-71 (BIOS V1.20 UEFI)
+* **OS:** Windows 11 Pro 64-bit (Build 26300 / 10.0.26100.10253)
+* **CPU:** 13th Gen Intel Core i7-13700HX (24 logical CPUs: 8 P-cores + 8 E-cores, ~2.1 GHz base)
+* **GPU:** NVIDIA GeForce RTX 4050 Laptop GPU (`AD107`, **5920 MB dedicated VRAM** / 8054 MB shared, Driver `32.0.16.2147`, WDDM 3.2, HAGS enabled)
+* **RAM:** 16 GB (`16384 MB`, `16108 MB` usable by OS)
+* **Storage:** 1 TB NVMe SSD (`Micron_3400_MTFDKBA1T0TFH`, `975.6 GB` total / `290.2 GB` free on `C:`)
 
 ```text
 C:\AI\
